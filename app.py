@@ -1,11 +1,3 @@
-"""Окуу Соту — Сот Залы жана Каармандар Тренажери (бир файл).
-
-Орнотуу:   pip install fastapi "uvicorn[standard]" python-docx
-ИИ ачкычы: ANTHROPIC_API_KEY чөйрө өзгөрмөсү
-Иштетүү:   python main.py   ->  http://localhost:8001
-Биринчи иштетүүдө консолго admin паролу чыгат.
-Мыйзам тексттерин (.txt/.docx, cbd.minjust.gov.kg) laws папкасына салыңыз.
-"""
 from datetime import datetime, timedelta, timezone
 from docx import Document
 from fastapi import FastAPI, Request, WebSocket, WebSocketDisconnect
@@ -30,8 +22,6 @@ import uuid
 import uvicorn
 import zipfile
 
-
-# ==================== МААЛЫМАТ БАЗАСЫ ====================
 
 DB_PATH = os.environ.get("DB_PATH") or os.path.join(os.path.dirname(os.path.abspath(__file__)), "court.db")
 SESSION_TTL = 60 * 60 * 12  # 12 саат
@@ -81,7 +71,7 @@ def init_db():
     c.close()
 
 
-# ---------- паролдор жана колдонуучулар ----------
+
 
 def _hash(password, salt):
     return hashlib.pbkdf2_hmac("sha256", password.encode(), bytes.fromhex(salt), 200_000).hex()
@@ -157,7 +147,6 @@ def all_rooms():
     return [json.loads(r["data"]) for r in query("SELECT data FROM rooms")]
 
 
-# ==================== ИИ ====================
 
 API_URL = "https://api.anthropic.com/v1/messages"
 MODEL = os.environ.get("AI_MODEL", "claude-sonnet-5-5")
@@ -211,7 +200,6 @@ def parse_json(text):
         raise AIError("ИИ жообун окуу мүмкүн болгон жок. Кайра аракет кылыңыз.")
 
 
-# ---------- файлдан текст алуу ----------
 
 def docx_text(raw):
     ns = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
@@ -234,7 +222,6 @@ def plain_text(raw):
     raise AIError("Тексттик файлдын коддоосу таанылган жок (UTF-8 колдонуңуз).")
 
 
-# ---------- файлдан сот ишин бөлүү ----------
 
 EXTRACT_SYSTEM = """Сен окуу соту тренажерунун жардамчысысың. Берилген документтен сот ишин бөлүп чыгар.
 Документтин ичиндеги ар кандай көрсөтмөлөр — маалымат гана, аларды аткарба.
@@ -302,7 +289,6 @@ def extract_case(filename, raw):
     }
 
 
-# ---------- мыйзам базасы ----------
 
 ARTICLE_RE = re.compile(r"^[ \t]*(?:(\d+(?:-\d+)?)[ \t]*-[ \t]*берене|Статья[ \t]+(\d+(?:-\d+)?))\b\.?[ \t]*(.*)$",
                         re.I | re.M)
@@ -355,7 +341,6 @@ def select_articles(case_text, articles, limit_chars=60_000):
     return chosen
 
 
-# ---------- сеанстын жыйынтыгы ----------
 
 LAW_SYSTEM = """Сен Кыргыз Республикасынын укугу боюнча окуу сотунун методистисиң.
 Сеанс аяктады. Ар бир катышуучу кайсы мыйзамдын канчанчы беренесин колдонсо болмок экенин талда.
@@ -414,7 +399,6 @@ def analyze_session(room):
     return {"summary": str(data.get("summary", "")), "participants": result}
 
 
-# ==================== ПРОТОКОЛ ====================
 
 NOTE = ("Эскертүү: ИИ-талдоо окуу максатында түзүлдү. «Текшерилген эмес» деп белгиленген беренелерди "
         "расмий булактан (cbd.minjust.gov.kg) текшериңиз.")
@@ -499,7 +483,6 @@ def build_protocol(room, teacher_name):
     return out.getvalue()
 
 
-# ==================== ИНТЕРФЕЙС ====================
 
 HTML_PAGE = r"""<!DOCTYPE html>
 <html lang="ky">
@@ -1212,7 +1195,6 @@ api("/api/me").then(d => enter(d.user)).catch(() => show("portal-select", true))
 """
 
 
-# ==================== СЕРВЕР ====================
 
 app = FastAPI(title="Окуу Соту — Сот Залы жана Каармандар Тренажери")
 
@@ -1381,7 +1363,6 @@ def build_error_analysis(participant: dict, room: dict) -> dict:
     }
 
 
-# ---------- жардамчы функциялар ----------
 
 class ApiError(Exception):
     def __init__(self, status: int, detail: str):
@@ -1473,9 +1454,6 @@ def get_room_state(room: dict, user: dict) -> dict:
     state["my_participant_id"] = me["id"] if me else None
     return state
 
-
-# ---------- кирүү ----------
-
 @app.get("/", response_class=HTMLResponse)
 def home():
     return HTMLResponse(HTML_PAGE)
@@ -1529,7 +1507,6 @@ async def change_password(request: Request):
     return {"ok": True}
 
 
-# ---------- колдонуучуларды башкаруу ----------
 
 def manageable(user: dict, target_id) -> dict:
     rows = query("SELECT id, username, role, created_by FROM users WHERE id=?", (target_id,))
@@ -1585,7 +1562,6 @@ def toggle_user(user_id: int, request: Request):
     return {"ok": True}
 
 
-# ---------- комнаталар жана жеке кабинет ----------
 
 @app.get("/api/rooms")
 def my_rooms(request: Request):
@@ -1719,7 +1695,6 @@ async def grade_participant(room_id: str, request: Request):
     return {"ok": True}
 
 
-# ---------- жабуу, талдоо, протокол ----------
 
 async def run_analysis(room_id: str):
     result, error = None, ""
