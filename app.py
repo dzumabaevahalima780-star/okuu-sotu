@@ -118,6 +118,7 @@ def ensure_default_users():
         role="teacher",
         password="123",
     )
+      
 for i in range(1, 6):
     uname = f"student{i}"
     if not query("SELECT 1 FROM users WHERE username = ?", (uname,)):
