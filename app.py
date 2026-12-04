@@ -110,25 +110,6 @@ def find_user(username):
     rows = query("SELECT * FROM users WHERE username=?", (username,))
     return rows[0] if rows else None
 
-def ensure_default_users():
-  if not query("SELECT 1 FROM users WHERE username = ?", ("teacher",)):
-    create_user(
-        username="teacher",
-        name="Мугалим",
-        role="teacher",
-        password="123",
-    )
-      
-for i in range(1, 6):
-    uname = f"student{i}"
-    if not query("SELECT 1 FROM users WHERE username = ?", (uname,)):
-      create_user(
-          username=uname,
-          name=f"Студент {i}",
-          role="student",
-          password="123",
-      )
-
 def new_session(user_id):
     token = secrets.token_urlsafe(32)
     query("DELETE FROM sessions WHERE expires < ?", (time.time(),))
@@ -1244,6 +1225,30 @@ def init():
             save_room(room)
 
 
+DEFAULT_USERS = [("teacher", "Мугалим", "teacher")] + [
+    (f"student{i}", f"Студент {i}", "student") for i in range(1, 6)
+]
+
+
+def ensure_default_users():
+    """teacher жана student1..student5 аккаунттарын (жок болсо гана) түзөт.
+    Ар бирине өзүнчө пароль берилип, логго бир жолу чыгат. ADMIN_PASSWORD коюлса,
+    паролдор андан эсептелет, ошондуктан база тазаланса да өзгөрбөйт."""
+    secret = os.environ.get("ADMIN_PASSWORD")
+    for username, name, role in DEFAULT_USERS:
+        if find_user(username):
+            continue
+        if secret:
+            digest = hashlib.pbkdf2_hmac("sha256", secret.encode(), username.encode(), 200_000)
+            password = "".join("abcdefghjkmnpqrstuvwxyz23456789"[b % 31] for b in digest[:8])
+        else:
+            password = gen_password()
+        # студенттер "teacher" аккаунтуна бекитилет, ал паролдорун башкара алат
+        owner = None if role == "teacher" else find_user("teacher")["id"]
+        create_user(username, name, role, password, owner)
+        print(f"Жаңы аккаунт: {username}   пароль: {password}", flush=True)
+
+
 class ConnectionManager:
     def __init__(self):
         self.connections: Dict[str, List[WebSocket]] = {}
@@ -1792,8 +1797,8 @@ async def ws_endpoint(ws: WebSocket, room_id: str):
         manager.disconnect(room_id, ws)
 
 
-init_db()
-ensure_default_users()
+init()                  # таблицалар жана admin
+ensure_default_users()  # таблицалардан КИЙИН гана
 os.makedirs(LAWS_DIR, exist_ok=True)
 
 if __name__ == "__main__":
