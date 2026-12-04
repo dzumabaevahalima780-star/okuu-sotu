@@ -1791,7 +1791,7 @@ async def ws_endpoint(ws: WebSocket, room_id: str):
         manager.disconnect(room_id, ws)
 
 
-init()
+init_db()
 ensure_default_users()
 os.makedirs(LAWS_DIR, exist_ok=True)
 
