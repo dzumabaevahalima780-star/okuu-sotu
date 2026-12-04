@@ -110,6 +110,23 @@ def find_user(username):
     rows = query("SELECT * FROM users WHERE username=?", (username,))
     return rows[0] if rows else None
 
+def ensure_default_users():
+  if not query("SELECT 1 FROM users WHERE username = ?", ("teacher",)):
+    create_user(
+        username="teacher",
+        name="Мугалим",
+        role="teacher",
+        password="123",
+    )
+for i in range(1, 6):
+    uname = f"student{i}"
+    if not query("SELECT 1 FROM users WHERE username = ?", (uname,)):
+      create_user(
+          username=uname,
+          name=f"Студент {i}",
+          role="student",
+          password="123",
+      )
 
 def new_session(user_id):
     token = secrets.token_urlsafe(32)
@@ -1775,6 +1792,7 @@ async def ws_endpoint(ws: WebSocket, room_id: str):
 
 
 init()
+ensure_default_users()
 os.makedirs(LAWS_DIR, exist_ok=True)
 
 if __name__ == "__main__":
